@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Your Cart - UGM</title>
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.16/dist/tailwind.min.css" rel="stylesheet" />
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet" />
+</head>
+<body class="bg-gray-50">
+
+<!-- Header -->
+<div class="flex justify-between items-center p-4 bg-white shadow-md">
+  <a href="index.html" class="text-3xl"><i class="fas fa-arrow-left"></i></a>
+  <h1 class="text-4xl font-bold">Your Cart</h1>
+  <div></div>
+</div>
+
+<!-- Cart Items -->
+<div class="max-w-4xl mx-auto mt-6 bg-white shadow-lg rounded-lg p-6">
+  <div id="cartItems" class="space-y-4"></div>
+  <hr class="my-4">
+  <div class="text-right text-lg font-semibold">
+    Total: ₦<span id="totalAmount">0</span>
+  </div>
+
+  <!-- User Details Form -->
+  <form id="checkoutForm" class="mt-6 space-y-4">
+    <input type="text" name="name" placeholder="Full Name" required class="w-full border p-2 rounded" />
+    <input type="email" name="email" placeholder="Email" required class="w-full border p-2 rounded" />
+    <input type="tel" name="phone" placeholder="Phone Number" required class="w-full border p-2 rounded" />
+    <input type="text" name="address" placeholder="Address" required class="w-full border p-2 rounded" />
+    <button type="submit" class="bg-blue-600 text-white px-6 py-3 rounded hover:bg-blue-700 transition w-full">
+      Place & Pay
+    </button>
+  </form>
+</div>
+
+<footer class="text-center mt-10 py-6 text-gray-500">
+© 2025 UGM. All Rights Reserved.
+</footer>
+
+<script src="https://js.paystack.co/v1/inline.js"></script>
+<script>
+// Load Cart
+const cartContainer = document.getElementById('cartItems');
+const totalAmountElement = document.getElementById('totalAmount');
+let cart = JSON.parse(localStorage.getItem('ugmCart')) || [];
+
+function renderCart() {
+  cartContainer.innerHTML = '';
+  let total = 0;
+
+  if (cart.length === 0) {
+    cartContainer.innerHTML = '<p class="text-center text-gray-600 text-lg">Your cart is empty.</p>';
+    totalAmountElement.textContent = '0';
+    return;
+  }
+
+  cart.forEach((item, index) => {
+    total += item.price;
+    const itemDiv = document.createElement('div');
+    itemDiv.classList.add('flex', 'items-center', 'justify-between', 'border-b', 'pb-3');
+    itemDiv.innerHTML = `
+      <div class="flex items-center space-x-4">
+        <img src="${item.image}" class="w-20 h-20 rounded-lg">
+        <div>
+          <h3 class="font-semibold">${item.name}</h3>
+          <p>Size: ${item.size}</p>
+          <p>₦${item.price.toLocaleString()}</p>
+        </div>
+      </div>
+      <button class="text-red-600 hover:text-red-800" onclick="removeItem(${index})">
+        <i class="fas fa-trash"></i>
+      </button>
+    `;
+    cartContainer.appendChild(itemDiv);
+  });
+
+  totalAmountElement.textContent = total.toLocaleString();
+}
+
+function removeItem(index) {
+  cart.splice(index, 1);
+  localStorage.setItem('ugmCart', JSON.stringify(cart));
+  renderCart();
+}
+
+renderCart();
+
+// Checkout Form
+const checkoutForm = document.getElementById('checkoutForm');
+checkoutForm.addEventListener('submit', function(e) {
+  e.preventDefault();
+  if(cart.length === 0) return alert('Your cart is empty.');
+
+  const formData = new FormData(checkoutForm);
+  const customerEmail = formData.get('email');
+  const customerName = formData.get('name');
+  const customerPhone = formData.get('phone');
+  const customerAddress = formData.get('address');
+
+  const totalAmount = cart.reduce((sum, item) => sum + item.price, 0);
+
+  const handler = PaystackPop.setup({
+    key: 'pk_live_ac04b87ed038cc87c5a7d010e06377d0eaff404e',
+    email: customerEmail,
+    amount: totalAmount * 100,
+    currency: 'NGN',
+    ref: '' + Math.floor((Math.random() * 1000000000) + 1),
+    callback: function(response) {
+      // Send order details to Formspree
+      fetch('https://formspree.io/f/mblzkvda', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: customerName,
+          email: customerEmail,
+          phone: customerPhone,
+          address: customerAddress,
+          products: cart.map(item => `${item.name} (${item.size}) - ₦${item.price}`).join(', '),
+          total: `₦${totalAmount.toLocaleString()}`,
+          reference: response.reference
+        })
+      }).then(() => {
+        localStorage.removeItem('ugmCart');
+        window.location.href = 'success.html';
+      }).catch(() => {
+        alert('Error sending order details. Please contact support.');
+      });
+    },
+    onClose: function() {
+      alert('Payment cancelled.');
+    }
+  });
+
+  handler.openIframe();
+});
+</script>
+</body>
+</html>
